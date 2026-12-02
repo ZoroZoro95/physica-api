@@ -167,3 +167,30 @@ expected both particles to land by t=4; Q launches at t=1 and lands at 4.1622776
 The original saved response passed the corrected checker without another model
 call. An additional level-ground live check was rate-limited by Groq; the full
 nine-case provider suite has not passed on this prompt. No deployment performed.
+## Closest-approach checkpoint: 2026-12-02
+
+`POST /v1/simulations/scene` now also returns `closest_approaches`, one result
+per unordered pair with overlapping free-flight intervals. Waiting bodies and
+post-contact motion are excluded. Each interval starts at the later launch and
+ends at the earlier first contact or simulation horizon; endpoints are included.
+This is not the minimum across unsimulated time or across waiting periods.
+
+Under common constant gravity, relative acceleration is zero. The engine projects
+the initial separation onto relative velocity, clamps the minimizing time to the
+shared interval, and evaluates both physical positions at that time. It does not
+search trajectory samples. Exact event states are inserted into both tracks so
+the viewer can jump to the result even with only two requested base samples.
+
+Each result includes `particle_ids`, `time`, `end_time`, `window_start`,
+`window_end`, `separation` (metres), `positions` in particle-ID order, and `kind`.
+`kind=constant` means all times from `time` to `end_time` share the same minimum;
+`kind=instant` includes interior minima, endpoint minima and single-instant
+overlaps. A zero minimum does not produce a rebound or change either trajectory.
+
+114 offline playground tests pass. New coverage checks sample-count independence,
+exact playback samples, near misses, delayed meetings, tiny relative speed,
+constant/coincident motion, endpoint/contact limits, non-overlap, all pairs,
+single-instant overlap and 50 constructed examples varying offsets, direction
+and gravity. Solo/ensemble parity still verifies unchanged metadata and base
+samples, and checks physical equations for additional event samples.
+No live-provider evaluation or deployment was performed for this checkpoint.

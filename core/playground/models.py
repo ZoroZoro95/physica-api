@@ -333,6 +333,17 @@ class Encounter(Model):
     position: Vector
 
 
+class ClosestApproach(Model):
+    particle_ids: tuple[ObjectId, ObjectId]
+    kind: Literal['instant', 'constant']
+    time: float
+    end_time: float
+    window_start: float
+    window_end: float
+    separation: float
+    positions: tuple[Vector, Vector]
+
+
 class SceneSimulation(Model):
     scene_id: str
     revision: int
@@ -340,3 +351,4 @@ class SceneSimulation(Model):
     interaction: Literal['independent'] = 'independent'
     tracks: list[Simulation]
     encounters: list[Encounter] = Field(default_factory=list)
+    closest_approaches: list[ClosestApproach] = Field(default_factory=list)

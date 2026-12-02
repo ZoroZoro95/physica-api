@@ -38,7 +38,11 @@ class EnsembleTests(unittest.TestCase):
                 self.assertAlmostEqual(track['contact']['time'], expected_time)
                 solo = self.api.post('/v1/simulations', json={'scene': value,
                     'particle_id': track['particle_id'], 'max_time': 4, 'samples': count}).json()
-                self.assertEqual(track, solo)
+                self.assertEqual({k: v for k, v in track.items() if k != 'samples'},
+                                 {k: v for k, v in solo.items() if k != 'samples'})
+                by_time = {s['t']: s for s in track['samples']}
+                for sample in solo['samples']:
+                    self.assertEqual(by_time[sample['t']], sample)
                 p = next(p for p in value['particles'] if p['id'] == track['particle_id'])
                 for sample in track['samples']:
                     t = sample['t']
