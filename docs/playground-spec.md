@@ -147,6 +147,10 @@ values for illustration, never values presented as the question's givens.
 
 ## 7. Delivery and Acceptance Gates
 
+For the current coverage matrix and deployment checkpoint statuses, see
+[the release checklist](playground-release-checklist.md). The implementation
+entries below are historical snapshots, not current release certification.
+
 | Phase | Deliverable | Required evidence before calling it supported |
 | --- | --- | --- |
 | A: complete stationary projectile scene | Stairs, walls, platforms, targets; AI adapter for these and existing wedges | Text and image cases build via API; numerical contacts agree with analytical checks; rendered geometry matches collision geometry |
