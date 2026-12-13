@@ -33,6 +33,22 @@ class Ground(Model):
         return self
 
 
+class Wall(Model):
+    """Finite two-sided barrier in XY; depth only controls the rendered extrusion."""
+    kind: Literal["wall"] = "wall"
+    id: ObjectId
+    x: Number = 0
+    y_min: Number = 0
+    y_max: Number = 10
+    depth: Positive = 1
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.y_max - self.y_min < 1e-6:
+            raise ValueError("Wall height must be at least 1e-6 metres")
+        return self
+
+
 class Wedge(Model):
     kind: Literal["wedge"] = "wedge"
     id: ObjectId
@@ -62,7 +78,7 @@ class Staircase(Model):
         return self
 
 
-Surface = Annotated[Ground | Wedge | Staircase, Field(discriminator="kind")]
+Surface = Annotated[Ground | Wedge | Staircase | Wall, Field(discriminator="kind")]
 
 
 class Particle(Model):
@@ -87,7 +103,7 @@ class ObjectAnchor(Model):
     kind: Literal["object"]
     target: ObjectId
     feature: Literal["launch", "contact", "origin", "top_start", "top_end",
-                     "base_start", "base_end", "step_upper", "step_start", "step_end"]
+                     "base_start", "base_end", "step_upper", "step_start", "step_end", "bottom", "top"]
     step: int = Field(default=1, ge=1, le=128)
 
 
@@ -132,6 +148,8 @@ def check_measurement(measurement, surfaces, particles):
             allowed = {"launch", "contact"}
         elif isinstance(obj, Staircase):
             allowed = {"origin", "step_upper", "step_start", "step_end"}
+        elif isinstance(obj, Wall):
+            allowed = {"bottom", "top"}
         else:
             allowed = {"origin", "top_start", "top_end", "base_start", "base_end"}
         if anchor.feature not in allowed:

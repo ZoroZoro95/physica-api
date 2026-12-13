@@ -46,7 +46,7 @@ No scene is stored by this service; no database, AI key, or student login is use
 
 Supported commands:
 
-- `add_surface`: finite ground segment or wedge specified by dimensions.
+- `add_surface`: finite ground, wedge, staircase or vertical wall specified by dimensions.
 - `add_wedge`: width, signed angle and optional depth. Positive angle rises to
   the right, negative descends. Origin is the lower-left base coordinate.
 - `add_particle`: explicit position OR a fraction along a surface's top edge,
@@ -89,6 +89,33 @@ with it. There are no bounces, sliding constraints, moving surfaces,
 fragmentation or symbolic unknown solving. A bounded local text tool adapter now
 exists (see `playground-agent.md`), but live-provider acceptance is still pending.
 The existing question solver remains separate and unchanged.
+
+## Finite walls
+
+`add_surface` accepts `kind: "wall"`, an `id`, `x`, `y_min`, `y_max`, and
+optional positive `depth`. The endpoints must be at least 1e-6 m apart, with
+`y_max > y_min`. Depth extrudes the drawing along z; it adds no thickness or
+collision radius in the XY physics model.
+
+```json
+{"op":"add_surface","surface":{"kind":"wall","id":"barrier","x":10,"y_min":0,"y_max":20,"depth":2}}
+```
+
+The barrier is two-sided: first touch, including either endpoint, stops the
+track. Passing above or below is not contact. Vertical collinear motion contacts
+the first endpoint it reaches. Starting on the segment is immediate contact at
+launch time, even for an outward velocity; there is no departable wall surface.
+`on_surface`, `surface_normal` and `surface_tangent` are rejected for walls.
+Use explicit particle coordinates and an absolute launch angle instead.
+
+Wall measurement anchors are `bottom` and `top`. Default measurements include
+wall height when the scene has no explicit measurement list. An explicit list
+(including `[]`) still replaces all defaults. Geometry returns a double-sided
+renderable quad and the exact XY `wall` collision segment. Walls are not targets:
+there is no pass-through, reflection or post-contact motion.
+
+Acceptance: `python scripts/regress_playground_walls.py`. Live text cases
+`wall_hit` and `wall_clear` are opt-in in `scripts/audit_playground_live.py`.
 
 ## Staircases
 

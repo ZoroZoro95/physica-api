@@ -1,6 +1,6 @@
 # Physica release coverage and checkpoints
 
-Updated: 2026-12-09. This is the current release ledger; dated checkpoints in
+Updated: 2026-12-13. This is the current release ledger; dated checkpoints in
 other documents remain historical evidence, not current acceptance claims.
 Deployment remains disabled and requires explicit authorization.
 
@@ -44,12 +44,13 @@ from a DPP answer key. Test counts are not coverage percentages.
 | Meetings, coincident intervals | `regress_playground_encounters.py` | Free-flight overlap only; no collision response or unknown-speed inference |
 | Closest approach | `regress_playground_closest_approach.py` | Free-flight overlap only; disclose interval and endpoint minima |
 | Distance and angle measurements | `regress_playground_measurements.py` | Labels, units and missing-contact state in the browser |
-| Dedicated wall / target primitives | Not present in current surface union | Typed semantics, analytical events and renderer acceptance |
+| Finite vertical walls | `regress_playground_walls.py` | Two-sided first touch only; target/pass-through events remain separate |
+| Dedicated target primitive | Not present in current surface union | Typed semantics, analytical events and renderer acceptance |
 | Arbitrary constant / piecewise acceleration | Not established | Shared motion model, segment transitions and graph agreement |
 | Overtaking, finite train crossing, inverse interception | Not established as general families | Finite lengths, requested unknowns and independent references |
 | Moving frames, river flow, circular motion | Not established | Explicit models and frame conventions before claiming support |
 
-The current surface union is ground, wedge and staircase. Mesh depth is visual:
+The current surface union is ground, wedge, staircase and wall. Mesh depth is visual:
 it does not turn planar particle trajectories into unrestricted 3D physics.
 Tracks stop at first surface contact or the requested horizon. A displayed
 impact marker is not a simulated body continuing after impact.
@@ -100,13 +101,21 @@ evidence of arbitrary image or kinematics coverage.
 
 ## Next bounded implementation
 
-Complete the missing stationary wall/target scene primitives from Phase A,
-starting with a finite vertical wall: analytic earliest contact, no contact
-outside its endpoints, exact boundary behavior, translated/mirrored scenes,
-sample-count independence and matching visible geometry. Targets must have
+Wall checkpoint (2026-12-13): 125 offline test methods passed, including wall
+geometry/contact and generated-tool-contract checks. Two live text cases passed:
+`wall_hit` report `5b4d620b-09fd-4779-879d-59f30f9a9618` and `wall_clear` report
+`c573f503-6f3a-4678-8ee6-4098ca403b2f`. The frontend wall audit passed eight
+desktop/mobile snapshots with canvas pixels, label overlap, playback/contact,
+mirrored clearance and failed-edit preservation checks. The existing playground
+browser audit also passed. These results do not certify images or targets.
+
+Complete the remaining target scene primitive from Phase A. Finite walls now
+have analytic earliest contact, no contact outside their endpoints, boundary,
+translated/mirrored and sample-count checks, plus matching visible geometry.
+Targets must have
 explicit hit versus pass-through semantics rather than being decorative labels.
 Do not expand into moving walls or collision response in this slice.
 
-After engine acceptance, wire the same primitives into manual construction and
+After engine acceptance, wire targets into manual construction and
 the AI schema, then verify browser rendering and held-out generation. A physics
 test pass alone must not close checkpoint 03 or 06.

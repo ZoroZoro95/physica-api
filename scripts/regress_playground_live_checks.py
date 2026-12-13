@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.playground.models import Scene, SimulateRequest, SceneSimulateRequest
-from core.playground.engine import simulate
+from core.playground.engine import simulate, geometry
 from core.playground.ensemble import simulate_scene
 from audit_playground_live import CASES, check, provider_blocked, main
 
@@ -39,6 +39,24 @@ class LiveCheckTests(unittest.TestCase):
         self.assertFalse(provider_blocked(dict(status='review',reason='Model provider'),200))
         self.assertFalse(provider_blocked(dict(status='unsupported',reason='Drag'),200))
         self.assertFalse(provider_blocked(dict(status='failed',reason='Tool-call budget exhausted.'),200))
+
+    def test_wall_acceptance_rejects_wrong_geometry_and_measurements(self):
+        for name, sign, height in [('wall_hit', 1, 20), ('wall_clear', -1, 14)]:
+            scene = Scene.model_validate(dict(gravity=10, surfaces=[
+                dict(kind='wall', id='wall', x=sign*10, y_max=height), dict(kind='ground', id='ground')],
+                particles=[dict(id='P', position=dict(x=0,y=20), velocity=dict(x=sign*10,y=0), launch_set=True)]))
+            simulation = simulate(SimulateRequest(scene=scene, particle_id='P', max_time=3))
+            baseline = dict(status='review', scene=scene.model_dump(), simulation=simulation.model_dump(),
+                meshes=geometry(scene), max_time=3)
+            case = next(c for c in CASES if c['id'] == name)
+            check(case, baseline)
+            for mutation in ['height', 'position', 'measurements', 'mesh']:
+                bad = deepcopy(baseline)
+                if mutation == 'height': bad['scene']['surfaces'][0]['y_max'] += 1
+                if mutation == 'position': bad['scene']['particles'][0]['position']['y'] += 1
+                if mutation == 'measurements': bad['simulation']['measurements'] = []
+                if mutation == 'mesh': bad['meshes'][0]['vertices'][0][0] += 1
+                with self.assertRaises(AssertionError): check(case, bad)
 
     def fixture(self, multi=False):
         scene = Scene.model_validate(dict(schema_version='1', id='check', revision=3,

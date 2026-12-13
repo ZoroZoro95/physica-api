@@ -11,6 +11,8 @@ import httpx
 
 
 CASES = [
+    dict(id='wall_hit', question='A point particle launches horizontally right at 10 m/s from (0,20) m. Ground is at y=0. A finite vertical wall is at x=10 m from y=0 to y=20 m. Use g=10 m/s^2 with no drag or bounce. Simulate up to 3 seconds, stopping at first contact. Label the wall height.'),
+    dict(id='wall_clear', question='A point particle launches horizontally left at 10 m/s from (0,20) m. Ground is at y=0. A finite vertical wall is at x=-10 m from y=0 to y=14 m. Use g=10 m/s^2 with no drag or bounce. Simulate up to 3 seconds, stopping at first contact. Label the wall height.'),
     dict(id='ground', question='A point particle launches from level ground at 16 m/s, 30 degrees above the +x horizontal. Use g=10 m/s^2. Ignore drag. Simulate until its first return to ground and label its horizontal range.'),
     dict(id='cliff', question='A point particle starts at (7,33) metres and is launched horizontally LEFT at 15 m/s. Horizontal ground is at y=-12 m. Use g=10 m/s^2, no drag. Simulate until ground contact. Show labelled vertical drop and horizontal distance.'),
     dict(id='incline', question='A stationary smooth wedge has lower-left base at (0,0), horizontal base width 50 m, and its top slopes DOWN to the right at 30 degrees to the horizontal. A point particle is projected from the midpoint of the sloping top at 5 m/s perpendicular outward to the slope. It flies freely under g=10 m/s^2, no drag, until first contact. Show distance along the slope from launch to impact. It does not slide.'),
@@ -93,6 +95,31 @@ def check(case, response):
     def close(a,b):
         assert math.isclose(a,b,rel_tol=1e-7,abs_tol=1e-7), f'{a} != {b}'
     close(s['gravity'],9.8 if id == 'finite_stairs' else 10)
+    if id in ('wall_hit', 'wall_clear'):
+        sign, height = (1, 20) if id == 'wall_hit' else (-1, 14)
+        assert len(s['surfaces']) == 2
+        wall = next(item for item in s['surfaces'] if item['kind'] == 'wall')
+        ground = next(item for item in s['surfaces'] if item['kind'] == 'ground')
+        close(wall['x'], sign*10); close(wall['y_min'], 0); close(wall['y_max'], height)
+        close(ground['y'], 0)
+        assert p['position'] == {'x': 0, 'y': 20}
+        close(p['velocity']['x'], sign*10); close(p['velocity']['y'], 0)
+        close(p.get('launch_time', 0), 0); close(response['max_time'], 3)
+        hit = sim['contact']
+        assert sim['status'] == 'contact' and hit
+        assert hit['surface_id'] == (wall['id'] if sign == 1 else ground['id'])
+        close(hit['time'], 1 if sign == 1 else 2)
+        close(hit['position']['x'], 10 if sign == 1 else -20)
+        close(hit['position']['y'], 15 if sign == 1 else 0)
+        assert any(m['status'] == 'ready' and m['kind'] == 'distance'
+            and math.isclose(m['value'], height) and len(m['points']) == 2
+            and all(math.isclose(point['x'], sign*10) for point in m['points'])
+            and sorted(point['y'] for point in m['points']) == [0, height]
+            for m in sim.get('measurements', [])), 'Missing wall height measurement'
+        mesh = next(item for item in response['meshes'] if item['id'] == wall['id'])
+        assert mesh['kind'] == 'wall'
+        assert all(math.isclose(v[0], sign*10) for v in mesh['vertices'])
+        return
     if id == 'delayed_launch':
         assert p['position'] == {'x':0,'y':20} and p['launch_time'] == 2
         close(p['velocity']['x'],5); close(p['velocity']['y'],0)

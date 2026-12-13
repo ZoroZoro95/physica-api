@@ -56,6 +56,18 @@ class GenerationTests(unittest.TestCase):
         report = json.loads((generation.REPORT_ROOT/response['report_id']/'report.json').read_text())
         self.assertEqual(report['ensemble'], response['ensemble'])
 
+    def test_wall_recipe_returns_engine_contact_and_mesh(self):
+        body = dict(gravity=10, commands=[
+            dict(op='add_surface', surface=dict(kind='wall', id='wall', x=10, y_min=0, y_max=20)),
+            dict(op='add_particle', id='P', position=dict(x=0,y=20)),
+            dict(op='set_launch', particle_id='P', speed=10, direction='angle', angle_deg=0)],
+            simulation=dict(particle_id='P',max_time=3), assumptions=[])
+        response = self.generate(call('build_and_simulate', body)).json()
+        self.assertEqual(response['status'], 'review')
+        self.assertEqual(response['simulation']['contact']['time'], 1)
+        self.assertEqual(response['meshes'][0]['kind'], 'wall')
+        self.assertEqual(response['simulation']['contact']['position'], dict(x=10, y=15))
+
     @staticmethod
     def ensemble_recipe():
         return dict(gravity=10, commands=[

@@ -2,12 +2,16 @@
 import math
 
 from .models import (AngleMeasurement, DistanceMeasurement, FixedAnchor, Ground,
-                     ObjectAnchor, Particle, ResolvedMeasurement, Staircase, Vector)
+                     ObjectAnchor, Particle, ResolvedMeasurement, Staircase, Vector, Wall)
 
 
 def default_measurements(scene, particle_id):
     result = []
     for index, surface in enumerate(scene.surfaces):
+        if isinstance(surface, Wall):
+            result.append(DistanceMeasurement(kind='distance', id=f'default_{index}_height', label='Wall height',
+                start=ObjectAnchor(kind='object', target=surface.id, feature='bottom'),
+                end=ObjectAnchor(kind='object', target=surface.id, feature='top'), axis='vertical'))
         if not isinstance(surface, Staircase):
             continue
         def anchor(feature):
@@ -40,6 +44,8 @@ def resolve_anchor(anchor, scene, simulation, simulations=None):
         return source.contact.position
     if isinstance(obj, Ground):
         return Vector(x=obj.x_max if feature.endswith('end') else obj.x_min, y=obj.y)
+    if isinstance(obj, Wall):
+        return Vector(x=obj.x, y=obj.y_max if feature == 'top' else obj.y_min)
     x, y = obj.origin.x, obj.origin.y
     if feature == 'origin':
         return Vector(x=x, y=y)

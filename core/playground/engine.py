@@ -7,7 +7,7 @@ import numpy as np
 
 from .models import (
     AddParticle, AddSurface, AddWedge, ApplyRequest, Contact, ContactFace, Ground, Particle, Point,
-    Sample, Scene, ScheduleLaunchRequest, SetAnnotation, SetLaunch, SetMeasurement, SimulateRequest, Simulation, Staircase, Surface, Vector, Wedge,
+    Sample, Scene, ScheduleLaunchRequest, SetAnnotation, SetLaunch, SetMeasurement, SimulateRequest, Simulation, Staircase, Surface, Vector, Wall, Wedge,
 )
 from .measurements import resolve_measurements
 
@@ -15,6 +15,8 @@ EPS = 1e-8
 
 
 def polygon(surface: Surface) -> list[Point]:
+    if isinstance(surface, Wall):
+        return [Point(x=surface.x, y=surface.y_min), Point(x=surface.x, y=surface.y_max)]
     if isinstance(surface, Ground):
         return [Point(x=surface.x_min, y=surface.y), Point(x=surface.x_max, y=surface.y)]
     x, y, w, h = surface.origin.x, surface.origin.y, surface.width, surface.height
@@ -25,6 +27,8 @@ def polygon(surface: Surface) -> list[Point]:
 
 
 def top(surface: Surface) -> tuple[Point, Point]:
+    if isinstance(surface, Wall):
+        raise ValueError("Wall has no launch surface; use explicit coordinates and an angle launch")
     if isinstance(surface, Staircase):
         raise ValueError("Staircase has multiple faces; use explicit coordinates and an angle launch")
     vertices = polygon(surface)
@@ -97,6 +101,10 @@ def state(particle: Particle, gravity: float, t: float) -> Sample:
 
 
 def faces(surface: Surface):
+    if isinstance(surface, Wall):
+        a, b = polygon(surface)
+        yield "wall", a, b
+        return
     if isinstance(surface, Staircase):
         sign = 1 if surface.direction == "right" else -1
         x, y = surface.origin.x, surface.origin.y
@@ -130,6 +138,8 @@ def cross(a, b):
 
 def inside(particle: Particle, surface: Surface) -> bool:
     p = particle.position
+    if isinstance(surface, Wall):
+        return False  # A zero-thickness barrier has no solid interior.
     if isinstance(surface, Staircase):
         sign = 1 if surface.direction == "right" else -1
         x = sign*(p.x-surface.origin.x)
@@ -161,6 +171,8 @@ def contact_times(particle: Particle, g: float, a: Point, b: Point):
 
 def enters_at_start(particle: Particle, surface: Surface, g: float) -> bool:
     p, v = particle.position, particle.velocity
+    if isinstance(surface, Wall):
+        return True  # Starting on a barrier is already contact, regardless of velocity.
     if isinstance(surface, Ground):
         return v.y < -EPS or (abs(v.y) <= EPS and g > 0)
     if isinstance(surface, Staircase):
@@ -192,6 +204,22 @@ def enters_at_start(particle: Particle, surface: Surface, g: float) -> bool:
             if velocity < -EPS or (abs(velocity) <= EPS and acceleration <= 0):
                 return False
     return True
+
+
+def wall_contact_times(particle: Particle, g: float, wall: Wall):
+    p, v = particle.position, particle.velocity
+    if v.x != 0:
+        t = (wall.x-p.x)/v.x
+        return [t] if t >= 0 else []
+    if abs(p.x-wall.x) > EPS:
+        return []
+    # Collinear vertical flight: first entry can be at either endpoint, not
+    # just t=0. Include both roots so upward passes and later falls are covered.
+    roots = [0.0]
+    for y in (wall.y_min, wall.y_max):
+        roots.extend(float(r.real) for r in np.polynomial.polynomial.polyroots(
+            [p.y-y, v.y, -g/2]) if abs(r.imag) < EPS and r.real >= 0)
+    return sorted(roots)
 
 
 def simulate(request: SimulateRequest) -> Simulation:
@@ -234,7 +262,9 @@ def _simulate_flight(request: SimulateRequest) -> Simulation:
             raise ValueError(f"Particle starts inside solid surface: {surface.id}")
         for face, a, b in faces(surface):
             dx, dy = b.x-a.x, b.y-a.y
-            for t in contact_times(particle, scene.gravity, a, b):
+            times = (wall_contact_times(particle, scene.gravity, surface) if isinstance(surface, Wall)
+                     else contact_times(particle, scene.gravity, a, b))
+            for t in times:
                 t = max(0.0, t)
                 # A root at the requested endpoint may round a few ulps past it.
                 # Clamp only machine-scale drift, not a genuinely later event.
@@ -321,6 +351,13 @@ def geometry(scene: Scene) -> list[dict]:
             meshes.append(stair_geometry(surface))
             continue
         points = polygon(surface)
+        if isinstance(surface, Wall):
+            vertices = [[p.x, p.y, z] for z in [-surface.depth/2, surface.depth/2] for p in points]
+            meshes.append({"id": surface.id, "kind": "wall", "vertices": vertices,
+                           "triangles": [[0, 1, 3], [0, 3, 2]],
+                           "collision_faces": [{"face": name, "from": a.model_dump(), "to": b.model_dump()}
+                                               for name, a, b in faces(surface)]})
+            continue
         if isinstance(surface, Ground):
             meshes.append({"id": surface.id, "kind": "ground", "segment": [p.model_dump() for p in points]})
             continue
